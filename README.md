@@ -25,9 +25,9 @@ The following charts and table are updated automatically by GitHub Actions runni
 
 | Agent           |                      | %       |
 | --------------- | -------------------- | ------- |
-| JetBrains Junie | ████████████████████ | 190.39% |
-| Claude Code     | ██                   | 21.81%  |
-| Cursor          |                      | 0.49%   |
+| JetBrains Junie | ████████████████████ | 201.23% |
+| Claude Code     | ██                   | 22.98%  |
+| Cursor          |                      | 0.51%   |
 
 <!-- recent-table-end -->
 
