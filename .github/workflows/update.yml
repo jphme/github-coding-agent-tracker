@@ -12,6 +12,11 @@ on:
         description: "End date (YYYY-MM-DD), defaults to start_date"
         required: false
 
+# Shares a group with backfill.yml so the two never push data at the same time.
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest

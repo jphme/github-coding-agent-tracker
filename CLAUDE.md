@@ -42,6 +42,9 @@ GITHUB_TOKEN=ghp_... bun run src/fetch-prs.ts 2026-03-01 2026-03-20
 # Generate pr-share-chart.png (Claude vs Codex vs Others stacked area chart)
 bun run src/pr-share-chart.ts
 
+# Fill in past days for newly added agent keys (only adds/replaces those rows)
+GITHUB_TOKEN=ghp_... bun run src/backfill-agents.ts commits codex_cli,qwen 2025-01-01 2026-11-29
+
 # Format code
 bun run format
 
@@ -59,7 +62,11 @@ Two parallel pipelines track commits and PRs:
 
 - **`src/fetch-commits.ts`** — Data collection. For each date, runs 24 hourly-window GitHub search queries to get accurate total commit counts (workaround for the API's ~1M `total_count` ceiling), then one query per agent. Writes `commit-data-raw/YYYY-MM-DD.csv`. Uses Octokit with throttling and retry plugins for rate limit handling and transient error recovery.
 
-- **`src/fix_commit_totals.py`** — Outlier correction. Reads raw data from `commit-data-raw/`, detects inflated totals using a trend model, and writes the complete corrected dataset to `commit-data/`. Raw data is never modified.
+- **`src/query-guard.ts`** — GitHub search silently ignores an `author:` qualifier whose login does not exist and then counts every commit/PR of the day. The fetch scripts use this module to skip such logins and to drop any agent count above 50% of the day's total. Before adding an `author:` agent, check that the login resolves (`GET /users/{login}`).
+
+- **`src/backfill-agents.ts`** — Adds rows for selected agent keys to existing daily CSVs (commits or PRs) without touching totals or other agents. Also available as the manual "Backfill agent history" workflow.
+
+- **`src/fix_commit_totals.py`** — Outlier correction. Reads raw data from `commit-data-raw/`, detects inflated totals using a trend model, drops agent rows above 50% of the raw total (unfiltered queries), and writes the complete corrected dataset to `commit-data/`. Raw data is never modified.
 
 - **`src/chart.ts`** — Reads all `commit-data/*.csv` files, computes agent percentages, renders a Vega-Lite area chart to `chart.png` via sharp, and injects a 10-day rolling average markdown table into `README.md` between `<!-- recent-table-start -->` / `<!-- recent-table-end -->` sentinel comments.
 
@@ -80,6 +87,7 @@ Two parallel pipelines track commits and PRs:
 ## Data Format
 
 Two data directories for commits:
+
 - `commit-data-raw/` — Raw API data, unchanged from fetch
 - `commit-data/` — Cleaned/corrected data used by charts (output of `fix_commit_totals.py`)
 

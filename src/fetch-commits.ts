@@ -14,6 +14,7 @@ import { Octokit } from "octokit";
 import { throttling } from "@octokit/plugin-throttling";
 import { retry } from "@octokit/plugin-retry";
 import { AGENTS } from "./commit-agents.js";
+import { findMissingLogins, looksUnfiltered, usesMissingLogin, warn } from "./query-guard.js";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 
@@ -67,6 +68,9 @@ function buildTimeWindows(date: string): { key: string; start: string; end: stri
   return windows;
 }
 
+// Logins in `author:` queries that do not exist; filled once in main().
+let missingLogins = new Set<string>();
+
 async function fetchDay(date: string): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
   const timeWindows = buildTimeWindows(date);
@@ -81,10 +85,16 @@ async function fetchDay(date: string): Promise<Map<string, number>> {
   }
   counts.set("total", total);
 
-  // Fetch commit count for each agent's search query.
+  // Fetch commit count for each agent's search query. Agents whose query would silently
+  // match every commit (see query-guard.ts) get no row for the day.
   for (const agent of AGENTS) {
+    if (usesMissingLogin(agent.query, missingLogins)) continue;
     const q = `is:public ${agent.query} committer-date:${date}`;
     const count = await searchCount(q);
+    if (looksUnfiltered(count, total)) {
+      warn(`${date}: ${agent.key}=${count} is over half of total=${total}; dropping it`);
+      continue;
+    }
     counts.set(agent.key, count);
   }
 
@@ -100,7 +110,7 @@ function writeCSV(date: string, counts: Map<string, number>): void {
   const rows = ["date,query,count"];
   rows.push(`${date},total,${counts.get("total")}`);
   for (const agent of AGENTS) {
-    rows.push(`${date},${agent.key},${counts.get(agent.key)}`);
+    if (counts.has(agent.key)) rows.push(`${date},${agent.key},${counts.get(agent.key)}`);
   }
 
   writeFileSync(join("commit-data-raw", `${date}.csv`), rows.join("\n") + "\n");
@@ -113,7 +123,8 @@ function formatNumber(n: number): string {
 function printSummary(date: string, counts: Map<string, number>): void {
   const parts = [`${date}: total=${formatNumber(counts.get("total")!)}`];
   for (const agent of AGENTS) {
-    parts.push(`${agent.key}=${formatNumber(counts.get(agent.key)!)}`);
+    const c = counts.get(agent.key);
+    parts.push(`${agent.key}=${c === undefined ? "n/a" : formatNumber(c)}`);
   }
   console.log(parts.join("  "));
 }
@@ -148,6 +159,15 @@ async function main() {
   }
 
   const dates = parseDateRange(process.argv.slice(2));
+
+  missingLogins = await findMissingLogins(
+    octokit,
+    AGENTS.map((a) => a.query),
+  );
+  for (const login of missingLogins) {
+    warn(`GitHub account ${login} does not exist; skipping agents that search for it`);
+  }
+
   console.log(
     `Fetching data for ${dates.length} day(s): ${dates[0]} to ${dates[dates.length - 1]}`,
   );

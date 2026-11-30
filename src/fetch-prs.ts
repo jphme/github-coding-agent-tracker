@@ -14,6 +14,7 @@ import { Octokit } from "octokit";
 import { throttling } from "@octokit/plugin-throttling";
 import { retry } from "@octokit/plugin-retry";
 import { PR_AGENTS } from "./pr-agents.js";
+import { findMissingLogins, looksUnfiltered, usesMissingLogin, warn } from "./query-guard.js";
 import { mkdirSync, writeFileSync } from "fs";
 import { join } from "path";
 
@@ -45,6 +46,9 @@ async function searchPRCount(query: string): Promise<number> {
   return resp.data.total_count;
 }
 
+// Logins in `author:` queries that do not exist; filled once in main().
+let missingLogins = new Set<string>();
+
 async function fetchDay(date: string): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
 
@@ -55,9 +59,15 @@ async function fetchDay(date: string): Promise<Map<string, number>> {
   counts.set("total", total);
 
   // Fetch PR count for each agent's search query.
+  // Agents whose query would silently match every PR (see query-guard.ts) get no row.
   for (const agent of PR_AGENTS) {
+    if (usesMissingLogin(agent.query, missingLogins)) continue;
     const q = `is:pr ${agent.query} created:${date}`;
     const count = await searchPRCount(q);
+    if (looksUnfiltered(count, total)) {
+      warn(`${date}: ${agent.key}=${count} is over half of total=${total}; dropping it`);
+      continue;
+    }
     counts.set(agent.key, count);
   }
 
@@ -70,7 +80,7 @@ function writeCSV(date: string, counts: Map<string, number>): void {
   const rows = ["date,query,count"];
   rows.push(`${date},total,${counts.get("total")}`);
   for (const agent of PR_AGENTS) {
-    rows.push(`${date},${agent.key},${counts.get(agent.key)}`);
+    if (counts.has(agent.key)) rows.push(`${date},${agent.key},${counts.get(agent.key)}`);
   }
 
   writeFileSync(join("pr-data", `${date}.csv`), rows.join("\n") + "\n");
@@ -84,7 +94,11 @@ function printSummary(date: string, counts: Map<string, number>): void {
   const total = counts.get("total")!;
   const parts = [`${date}: total=${formatNumber(total)}`];
   for (const agent of PR_AGENTS) {
-    const c = counts.get(agent.key)!;
+    const c = counts.get(agent.key);
+    if (c === undefined) {
+      parts.push(`${agent.key}=n/a`);
+      continue;
+    }
     const pct = ((c / total) * 100).toFixed(2);
     parts.push(`${agent.key}=${formatNumber(c)} (${pct}%)`);
   }
@@ -120,6 +134,15 @@ async function main() {
   }
 
   const dates = parseDateRange(process.argv.slice(2));
+
+  missingLogins = await findMissingLogins(
+    octokit,
+    PR_AGENTS.map((a) => a.query),
+  );
+  for (const login of missingLogins) {
+    warn(`GitHub account ${login} does not exist; skipping agents that search for it`);
+  }
+
   console.log(
     `Fetching PR data for ${dates.length} day(s): ${dates[0]} to ${dates[dates.length - 1]}`,
   );
