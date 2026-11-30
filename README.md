@@ -27,7 +27,7 @@ The following charts and table are updated automatically by GitHub Actions runni
 | ----------- | -------------------- | ------ |
 | Claude Code | ████████████████████ | 22.98% |
 | Cursor      |                      | 0.51%  |
-| Devin AI    |                      | 0.08%  |
+| Lovable     |                      | 0.11%  |
 
 <!-- recent-table-end -->
 
