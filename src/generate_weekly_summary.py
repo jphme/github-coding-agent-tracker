@@ -20,7 +20,8 @@ OUTPUT_PATH = "weekly-summary.csv"
 COMMIT_KEYS = [
     "total", "claude", "copilot", "devin", "aider", "codex",
     "opencode", "cursor_editor", "cursor_bg", "jules", "amazonq",
-    "amp", "windsurf", "junie",
+    "amp", "windsurf", "junie", "copilot_coauthor", "codex_cli",
+    "antigravity", "qwen", "crush", "lovable", "factory", "warp",
 ]
 
 PR_KEYS = [

@@ -1,0 +1,76 @@
+name: Backfill agent history
+
+# Manually fills in past daily counts for newly added agents or signatures
+# (see src/backfill-agents.ts). Existing totals and other agents stay unchanged.
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: "commits or prs"
+        required: true
+        default: "commits"
+        type: choice
+        options: [commits, prs]
+      keys:
+        description: "Comma-separated agent keys, e.g. codex_cli,qwen"
+        required: true
+      start_date:
+        description: "Start date (YYYY-MM-DD)"
+        required: true
+      end_date:
+        description: "End date (YYYY-MM-DD), defaults to yesterday"
+        required: false
+
+concurrency:
+  group: data-update
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: bun install --frozen-lockfile
+
+      - name: Backfill
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KIND: ${{ inputs.kind }}
+          KEYS: ${{ inputs.keys }}
+          START: ${{ inputs.start_date }}
+          END_INPUT: ${{ inputs.end_date }}
+        run: |
+          END="${END_INPUT:-$(date -d 'yesterday' +%Y-%m-%d)}"
+          bun run src/backfill-agents.ts "$KIND" "$KEYS" "$START" "$END"
+
+      - name: Regenerate cleaned data, summary and charts
+        run: |
+          python3 src/fix_commit_totals.py --apply
+          python3 src/generate_weekly_summary.py
+          bun run src/chart.ts
+          bun run src/commit-share-chart.ts
+          bun run src/pr-share-chart.ts
+          bun run src/claude-dual-chart.ts
+          bun run src/total-activity-chart.ts
+          bun run format
+
+      - name: Commit and push
+        env:
+          KEYS: ${{ inputs.keys }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add commit-data-raw/ commit-data/ pr-data/ *.png weekly-summary.csv README.md
+          git diff --staged --quiet || git commit -m "backfill: $KEYS"
+          git pull --rebase -X theirs
+          git push

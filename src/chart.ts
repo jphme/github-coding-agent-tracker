@@ -19,17 +19,23 @@ interface DataPoint {
 // Maps display names to CSV keys. Cursor combines editor + background agents.
 const CHART_AGENTS: { name: string; keys: string[] }[] = [
   { name: "Claude Code", keys: ["claude"] },
-  { name: "GitHub Copilot", keys: ["copilot"] },
+  { name: "GitHub Copilot", keys: ["copilot", "copilot_coauthor"] },
   { name: "Cursor", keys: ["cursor_editor", "cursor_bg"] },
   { name: "Devin AI", keys: ["devin"] },
   { name: "Google Jules", keys: ["jules"] },
+  { name: "Google Antigravity", keys: ["antigravity"] },
   { name: "Aider", keys: ["aider"] },
-  { name: "OpenAI Codex", keys: ["codex"] },
+  { name: "OpenAI Codex", keys: ["codex", "codex_cli"] },
   { name: "OpenCode", keys: ["opencode"] },
   { name: "Amazon Q", keys: ["amazonq"] },
   { name: "Amp (Sourcegraph)", keys: ["amp"] },
   { name: "Windsurf", keys: ["windsurf"] },
   { name: "JetBrains Junie", keys: ["junie"] },
+  { name: "Qwen Code", keys: ["qwen"] },
+  { name: "Crush", keys: ["crush"] },
+  { name: "Lovable", keys: ["lovable"] },
+  { name: "Factory Droid", keys: ["factory"] },
+  { name: "Warp (Oz)", keys: ["warp"] },
 ];
 
 // Load all daily CSV files and compute the combined agent percentage per day.

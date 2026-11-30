@@ -4,7 +4,14 @@ Static outlier correction for daily total commit counts.
 
 The GitHub Search API occasionally returns inflated "total" commit counts.
 This script detects and corrects those outliers using a pre-fitted linear
-trend + weekday multiplier model. Agent-specific counts are NOT modified.
+trend + weekday multiplier model.
+
+It also drops agent rows whose raw count is more than half of the raw daily
+total. Such a count means GitHub ignored the agent's search filter (an
+`author:` login that no longer exists makes the search return every commit of
+the day; see src/query-guard.ts). This removed the JetBrains Junie rows from
+2026-07-27 on, which had pushed the "other agents" share above 100%. Other
+agent counts are NOT modified.
 
 Reads raw data from commit-data-raw/, applies corrections, and writes the
 complete corrected dataset to commit-data/. The raw data is never modified.
@@ -47,6 +54,10 @@ WEEKDAY_MULTIPLIERS = {
 UPPER_THRESHOLD = 1.8
 LOWER_THRESHOLD = 0.55
 
+# An agent count above this share of the raw daily total means the search
+# filter was ignored; keep in sync with MAX_AGENT_SHARE in src/query-guard.ts.
+MAX_AGENT_SHARE = 0.5
+
 RAW_DIR = "commit-data-raw"
 OUTPUT_DIR = "commit-data"
 
@@ -83,6 +94,28 @@ def write_csv(filepath: str, rows: list[list[str]]) -> None:
         writer = csv.writer(f)
         for row in rows:
             writer.writerow(row)
+
+
+def drop_unfiltered_agent_rows(rows: list[list[str]]) -> tuple[list[list[str]], list[str]]:
+    """Remove agent rows whose count exceeds MAX_AGENT_SHARE of the raw total.
+
+    Returns the kept rows and the names of the dropped agent keys.
+    """
+    total = next((int(r[2]) for r in rows if len(r) >= 3 and r[1] == "total"), 0)
+    if total <= 0:
+        return rows, []
+    kept, dropped = [], []
+    for row in rows:
+        if (
+            len(row) >= 3
+            and row[1] not in ("total", "query")
+            and row[2].isdigit()
+            and int(row[2]) > total * MAX_AGENT_SHARE
+        ):
+            dropped.append(row[1])
+        else:
+            kept.append(row)
+    return kept, dropped
 
 
 def main():
@@ -170,15 +203,18 @@ def main():
     # Copy ALL files from raw -> output, correcting outliers along the way
     copied = 0
     corrected = 0
+    dropped_rows = 0
     for fname, date_str, dt in date_files:
         src_path = os.path.join(RAW_DIR, fname)
         dst_path = os.path.join(OUTPUT_DIR, fname)
         rows = read_csv(src_path)
+        rows, dropped = drop_unfiltered_agent_rows(rows)
+        dropped_rows += len(dropped)
 
         if fname in outlier_files:
             # Find and fix the outlier
             info = next(c for c in corrections if c["filename"] == fname)
-            idx = info["total_row_idx"]
+            idx = next(i for i, r in enumerate(rows) if len(r) >= 3 and r[1] == "total")
             rows[idx][2] = str(info["expected"])
             corrected += 1
 
@@ -187,6 +223,7 @@ def main():
 
     print(f"\nCopied {copied} files from {RAW_DIR}/ to {OUTPUT_DIR}/.")
     print(f"Corrected {corrected} outlier(s).")
+    print(f"Dropped {dropped_rows} agent row(s) above {MAX_AGENT_SHARE:.0%} of the daily total.")
 
     # Verification: re-read corrected files and confirm
     if corrections:

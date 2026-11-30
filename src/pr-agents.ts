@@ -24,8 +24,13 @@ export const PR_AGENTS: PRAgent[] = [
   // This captures the much larger CLI user base whose commits lack markers.
   { name: "OpenAI Codex", key: "codex", query: "head:codex/" },
 
-  // GitHub App bot — the PR author is copilot-swe-agent[bot].
-  { name: "GitHub Copilot", key: "copilot", query: "author:copilot-swe-agent[bot]" },
+  // Copilot coding agent creates branches named "copilot/...". Until mid-November 2026 its
+  // PRs were authored by copilot-swe-agent[bot]; since then most are opened under the
+  // assigning user's account (author matches fell from ~1,600/day to ~50/day), while the
+  // branch prefix stayed. Both queries gave nearly the same count before the change
+  // (2026-11-01: 1,638 by branch vs 1,619 by author), so the branch query keeps the series
+  // comparable.
+  { name: "GitHub Copilot", key: "copilot", query: "head:copilot/" },
 
   // Cursor Background Agent creates branches named "cursor/...".
   { name: "Cursor", key: "cursor", query: "head:cursor/" },

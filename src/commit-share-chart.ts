@@ -10,17 +10,25 @@ import sharp from "sharp";
 const CLAUDE_KEYS = ["claude"];
 const OTHER_AGENT_KEYS = [
   "copilot",
+  "copilot_coauthor",
   "devin",
   "aider",
   "codex",
+  "codex_cli",
   "opencode",
   "cursor_editor",
   "cursor_bg",
   "jules",
+  "antigravity",
   "amazonq",
   "amp",
   "windsurf",
   "junie",
+  "qwen",
+  "crush",
+  "lovable",
+  "factory",
+  "warp",
 ];
 
 interface DailyRow {
@@ -83,7 +91,7 @@ function loadData(): StackedPoint[] {
     points.push({ date, category: "Claude Code", percentage: (claudeSum / totalSum) * 100 });
     points.push({
       date,
-      category: "Other Agents (without Codex)",
+      category: "Other Agents",
       percentage: (otherSum / totalSum) * 100,
     });
   }
@@ -94,7 +102,7 @@ function loadData(): StackedPoint[] {
 function buildSpec(data: StackedPoint[]): vegaLite.TopLevelSpec {
   // Elluminate-inspired palette: deep violet for Claude, soft teal for Others
   const colorScale = {
-    domain: ["Claude Code", "Other Agents (without Codex)"],
+    domain: ["Claude Code", "Other Agents"],
     range: ["#6C5CE7", "#00CEC9"],
   };
 
