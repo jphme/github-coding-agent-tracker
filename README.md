@@ -23,11 +23,11 @@ The following charts and table are updated automatically by GitHub Actions runni
 
 10-day rolling average, as a % of all public commits on GitHub of the top 3 coding agents (by detected commit count).
 
-| Agent        |                      | %      |
-| ------------ | -------------------- | ------ |
-| Claude Code  | ████████████████████ | 24.14% |
-| Cursor       |                      | 0.53%  |
-| OpenAI Codex |                      | 0.12%  |
+| Agent       |                      | %      |
+| ----------- | -------------------- | ------ |
+| Claude Code | ████████████████████ | 25.13% |
+| Devin AI    | █                    | 0.76%  |
+| Cursor      |                      | 0.55%  |
 
 <!-- recent-table-end -->
 
