@@ -25,9 +25,9 @@ The following charts and table are updated automatically by GitHub Actions runni
 
 | Agent        |                      | %      |
 | ------------ | -------------------- | ------ |
-| Claude Code  | ████████████████████ | 23.80% |
-| Cursor       |                      | 0.47%  |
-| OpenAI Codex |                      | 0.12%  |
+| Claude Code  | ████████████████████ | 23.37% |
+| Cursor       |                      | 0.46%  |
+| OpenAI Codex |                      | 0.13%  |
 
 <!-- recent-table-end -->
 
